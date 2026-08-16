@@ -72,7 +72,7 @@ def test_missing_db_no_injection(tg, monkeypatch):
 
 
 def test_recent_exchange_no_injection(tg):
-    """Last assistant reply 5 min ago (< 30 min default) → no injection."""
+    """Last assistant reply 5 min ago (< 120 min default) → no injection."""
     _add_msg(tg._db, "s2", "assistant", time.time() - 5 * 60)
     assert tg._pre_llm_call(session_id="s2") is None
 
@@ -131,6 +131,13 @@ def test_platform_exclusion(tg, monkeypatch):
     monkeypatch.setattr(tg, "_plugin_config", lambda: {"exclude_platforms": ["cron"]})
     _add_msg(tg._db, "s6", "assistant", time.time() - 5 * _DAY_S)
     assert tg._pre_llm_call(session_id="s6", platform="cron") is None
+
+
+def test_platform_exclusion_accepts_scalar_string(tg, monkeypatch):
+    """A scalar platform value is treated as one name, not as characters."""
+    monkeypatch.setattr(tg, "_plugin_config", lambda: {"exclude_platforms": "cron"})
+    _add_msg(tg._db, "s6-scalar", "assistant", time.time() - 5 * _DAY_S)
+    assert tg._pre_llm_call(session_id="s6-scalar", platform="cron") is None
 
 
 def test_disabled_config(tg, monkeypatch):

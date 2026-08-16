@@ -4,8 +4,10 @@ Appends an implicit "elapsed time" note to the current user turn *only* when the
 gap since the last exchange crosses a threshold — silence is the default, so a
 continuous conversation is never interrupted.
 
-Via the ``pre_llm_call`` hook the note rides on the user message at API-call
-time only (never persisted, never touches the cached system prompt). The gap is
+Via the ``pre_llm_call`` hook the note rides on the API-facing user message
+without touching the cached system prompt. Hermes may retain that exact
+API-facing content in its private ``api_content`` replay sidecar while keeping
+the visible transcript clean. The gap is
 read from ``state.db`` (read-only) using the last persisted *assistant* message
 — the moment the prior turn completed, which naturally excludes the current user
 row. No in-process state; fails open on any error.
@@ -68,6 +70,8 @@ def _min_gap_seconds(cfg: Dict[str, Any]) -> float:
 def _excluded(platform: str, cfg: Dict[str, Any]) -> bool:
     try:
         raw = cfg.get("exclude_platforms", _DEFAULT_EXCLUDE_PLATFORMS)
+        if isinstance(raw, str):
+            raw = (raw,)
         return (platform or "").strip().lower() in {str(p).strip().lower() for p in raw}
     except TypeError:
         return (platform or "").strip().lower() in _DEFAULT_EXCLUDE_PLATFORMS

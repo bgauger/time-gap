@@ -68,7 +68,7 @@ flowchart LR
 
 - **Restart-safe:** elapsed time comes from the last persisted assistant message, not in-process memory.
 - **Prompt-cache friendly:** the note rides on the current user turn and never touches the cached system-prompt prefix.
-- **Transcript-clean:** injected context is used for the API call only and is never written back to session history.
+- **Transcript-clean:** injected context is absent from the visible message content. Current Hermes releases may retain the exact API-facing content in a private `api_content` replay sidecar so resumed sessions preserve their prompt prefix; qualifying hints can therefore remain in model context and accumulate across later gaps.
 - **Timezone-aware:** midnight follows Hermes' configured timezone through `hermes_time.get_timezone`, not UTC.
 - **Writer-friendly:** `state.db` is opened with SQLite `mode=ro`, including correct reads from an active WAL.
 
@@ -137,6 +137,15 @@ Exact wall-clock time is never injected. If precision matters, the model can re-
 2. Gap and date rollover are **independent triggers**. A 10-minute pause across midnight can matter even when the normal threshold is two hours.
 3. Multi-day messages avoid redundant wording: `about 3 days` already implies a date change.
 4. Every failure path returns no context rather than blocking a user turn.
+
+### Replay semantics
+
+The hint is private, not necessarily transient. Hermes can persist an invisible
+`api_content` sidecar containing the exact user content sent to the model. This
+keeps the visible transcript clean and prompt-cache replay deterministic, but a
+previous time-gap hint may remain in later model context. With the conservative
+default threshold, the additional context is small and bounded to one short
+hint per qualifying user turn.
 
 ## Test
 
